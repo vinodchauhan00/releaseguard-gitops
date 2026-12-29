@@ -69,6 +69,45 @@ Argo CD then watches this repository and synchronizes the Helm chart into the
 `releaseguard` namespace. The app repository's GitHub Actions workflow updates
 the image tag after a successful scan and publish.
 
+## Rollback and failure recovery demo
+
+This demo uses a separate `releaseguard-rollback-demo` namespace in the local
+Kind cluster. It does not change the running app in the `releaseguard`
+namespace. Run these commands from this repository's folder. The local
+`releaseguard-app:local` image must already be loaded into Kind.
+
+Install a demo copy with the known-good local image:
+
+```powershell
+helm upgrade --install releaseguard-rollback-demo .\helm\releaseguard --kube-context kind-releaseguard --namespace releaseguard-rollback-demo --create-namespace --set image.repository=releaseguard-app --set image.tag=local --set image.pullPolicy=IfNotPresent --wait --timeout 120s
+kubectl --context kind-releaseguard --namespace releaseguard-rollback-demo rollout status deployment/releaseguard-rollback-demo --timeout=90s
+```
+
+Now simulate a bad image update. The Helm command is expected to fail after
+waiting for the invalid image; that expected failure is the point of this demo.
+Kubernetes should show `ErrImagePull` or `ImagePullBackOff` for the new pod.
+
+```powershell
+helm upgrade releaseguard-rollback-demo .\helm\releaseguard --kube-context kind-releaseguard --namespace releaseguard-rollback-demo --set image.repository=registry.invalid/releaseguard --set image.tag=deliberate-failure --set image.pullPolicy=Always --wait --timeout 60s
+kubectl --context kind-releaseguard --namespace releaseguard-rollback-demo get pods
+```
+
+Restore the first, known-good Helm revision and check that it becomes Ready:
+
+```powershell
+helm rollback releaseguard-rollback-demo 1 --kube-context kind-releaseguard --namespace releaseguard-rollback-demo --wait --timeout 120s
+kubectl --context kind-releaseguard --namespace releaseguard-rollback-demo rollout status deployment/releaseguard-rollback-demo --timeout=90s
+helm history releaseguard-rollback-demo --kube-context kind-releaseguard --namespace releaseguard-rollback-demo
+```
+
+After you finish inspecting the demo, remove only its release and temporary
+namespace:
+
+```powershell
+helm uninstall releaseguard-rollback-demo --kube-context kind-releaseguard --namespace releaseguard-rollback-demo --wait
+kubectl delete namespace releaseguard-rollback-demo --context kind-releaseguard --wait=true
+```
+
 ## Prometheus and Grafana
 
 The chart's optional `ServiceMonitor` is disabled by default. Enable it only
