@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: releaseguard
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/vinodchauhan00/releaseguard-gitops.git
+    targetRevision: main
+    path: helm/releaseguard
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: releaseguard
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - PruneLast=true
