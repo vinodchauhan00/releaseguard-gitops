@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/vinodchauhan00/releaseguard-app
-  tag: latest
+  tag: "ba5ab62591a2456ec5a343c7ceb3c31390cb85b9"
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
